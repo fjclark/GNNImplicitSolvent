@@ -451,6 +451,7 @@ def create_vac_sim(
         openff_forcefield=forcefield,
         constraints=constraints,
         rdkit_mol=mol,
+        partial_charges=partial_charges
     )
     vac_sim.forcefield = OpenFF_forcefield_vacuum(
         pdb_id,
@@ -472,6 +473,7 @@ def create_vac_sim(
         rdkit_mol=mol,
         forcefield=forcefield,
         constraints=constraints,
+        partial_charges=partial_charges
     )
     vac_sim._ref_system.platform = "GPU"
     vac_sim.setup_replicates()
