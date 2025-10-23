@@ -428,7 +428,7 @@ def load_traj(traj_file):
 
 
 def create_vac_sim(
-    smiles,
+    off_topology,
     cache=None,
     num_confs=64,
     save_name=None,
@@ -437,7 +437,7 @@ def create_vac_sim(
     forcefield="openff-2.0.0",
     constraints=HBonds,
 ):
-    pdb_id = smiles + "_in_v"
+    pdb_id = str(off_topology.__hash__()) + "_in_v"
     workdir = tempfile.mkdtemp() + "/"
     if save_name is None:
         save_name = str(np.random.randint(1000000))
@@ -450,13 +450,13 @@ def create_vac_sim(
         save_name=save_name,
         openff_forcefield=forcefield,
         constraints=constraints,
-        rdkit_mol=mol,
-        partial_charges=partial_charges
+        off_topology=off_topology,
+        partial_charges=partial_charges,
     )
     vac_sim.forcefield = OpenFF_forcefield_vacuum(
         pdb_id,
         cache=cache,
-        rdkit_mol=mol,
+        off_topology=off_topology,
         partial_charges=partial_charges,
         forcefield=forcefield,
         constraints=constraints,
@@ -470,10 +470,10 @@ def create_vac_sim(
     vac_sim._ref_system.forcefield = OpenFF_forcefield_vacuum(
         pdb_id,
         cache=cache,
-        rdkit_mol=mol,
+        off_topology=off_topology,
         forcefield=forcefield,
         constraints=constraints,
-        partial_charges=partial_charges
+        partial_charges=partial_charges,
     )
     vac_sim._ref_system.platform = "GPU"
     vac_sim.setup_replicates()
@@ -699,13 +699,12 @@ def kjmol_to_prop(energies):
 
 
 def create_gnn_sim(
-    smiles,
+    off_topology,
     cache=None,
     num_confs=64,
     workdir=tempfile.mkdtemp() + "/",
     run_name="",
     save_name=None,
-    rdkit_mol=None,
     solvent_dict=None,
     solvent="tip3p",
     num_solvents=42,
@@ -717,7 +716,7 @@ def create_gnn_sim(
     constraints=HBonds,
 ):
 
-    pdb_id = smiles + "_in_v"
+    pdb_id = str(off_topology.__hash__()) + "_in_v"
     gnn_sim = Multi_simulator(
         work_dir=workdir,
         pdb_id=pdb_id,
@@ -726,7 +725,7 @@ def create_gnn_sim(
         cache=cache,
         save_name=save_name,
         partial_charges=partial_charges,
-        rdkit_mol=rdkit_mol,
+        off_topology=off_topology,
         openff_forcefield=forcefield,
         constraints=constraints,
     )
@@ -750,7 +749,7 @@ def create_gnn_sim(
         tempfile.mkdtemp() + "/",
         uniqueRadii=DEFAULT_UNIQUE_RADII,
         cache=cache,
-        rdkit_mol=rdkit_mol,
+        off_topology=off_topology,
         partial_charges=partial_charges,
         forcefield=forcefield,
     )
@@ -796,7 +795,7 @@ def create_gnn_sim(
         torch_force,
         "GNN3_vap",
         cache=cache,
-        rdkit_mol=rdkit_mol,
+        off_topology=off_topology,
         partial_charges=partial_charges,
         forcefield=forcefield,
         constraints=constraints,
@@ -815,7 +814,7 @@ def create_gnn_sim(
         torch_force,
         "GNN3_vap",
         cache=cache,
-        rdkit_mol=rdkit_mol,
+        off_topology=off_topology,
         partial_charges=partial_charges,
         forcefield=forcefield,
         constraints=constraints,
@@ -1133,7 +1132,7 @@ def minimize_mol(
 
 
 def get_gnn_sim(
-    mol,
+    off_topology,
     solvent,
     model_path,
     solvent_dict,
@@ -1147,21 +1146,12 @@ def get_gnn_sim(
     run_name = "testminimise"
     work_dir = tempfile.mkdtemp() + "/"
 
-    smiles = Chem.MolToSmiles(
-        mol,
-        canonical=False,
-        isomericSmiles=True,
-        doRandom=False,
-        kekuleSmiles=False,
-    )
-
     if solvent == "vac":
         gnn_sim = create_vac_sim(
-            smiles,
+            off_topology,
             cache,
             num_confs,
             save_name,
-            mol=mol,
             partial_charges=partial_charges,
             forcefield=forcefield,
             constraints=constraints,
@@ -1169,13 +1159,12 @@ def get_gnn_sim(
     else:
         model_dict = torch.load(model_path, map_location="cpu")["model"]
         gnn_sim = create_gnn_sim(
-            smiles,
+            off_topology=off_topology,
             cache=cache,
             num_confs=num_confs,
             workdir=work_dir,
             run_name=run_name,
             save_name=save_name,
-            rdkit_mol=mol,
             solvent=solvent,
             solvent_dict=solvent_dict,
             model_dict=model_dict,

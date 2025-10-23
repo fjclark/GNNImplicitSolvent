@@ -10,7 +10,7 @@ dependencies:
   - openssl
   - scikit-learn
   - openff-toolkit
-  - openmmforcefields
+  - openff-forcefields>=2025.10.1
   - certifi
   - openmm-torch=1.4
   - openmoltools

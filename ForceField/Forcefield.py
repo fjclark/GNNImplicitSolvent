@@ -82,31 +82,37 @@ class OpenFF_forcefield(_generic_force_field):
     def __init__(
         self,
         pdb_id,
+        off_topology=None,
         solvent_model="TIP3P",
         cache=None,
-        rdkit_mol=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
         constraints=HBonds,
     ):
+        if off_topology is None:
+            raise ValueError("Must provide off_topology")
         print("Using OpenFF forcefield: %s" % forcefield)
         solute_smiles = pdb_id.split("_in_")[0]
 
         solvent_smiles = pdb_id.split("_in_")[1]
         self._solvent_model = solvent_model.lower()
-        if rdkit_mol is not None:
-            print("using rdkit molecule")
-            # Get single conformer rdkit molecule to reduce computational cost
-            calc_rdkit_mol = Chem.Mol(rdkit_mol)
-            calc_rdkit_mol.RemoveAllConformers()
-            calc_rdkit_mol.AddConformer(rdkit_mol.GetConformer(0), assignId=True)
-            self._solute = Molecule.from_rdkit(calc_rdkit_mol)
-        else:
-            self._solute = Molecule.from_smiles(
-                solute_smiles, allow_undefined_stereo=True
-            )
+        self._solute_top = off_topology
+
+        # if off_topology is not None:
+        #     print("using rdkit molecule")
+        #     # Get single conformer rdkit molecule to reduce computational cost
+        #     calc_rdkit_mol = Chem.Mol(rdkit_mol)
+        #     calc_rdkit_mol.RemoveAllConformers()
+        #     calc_rdkit_mol.AddConformer(rdkit_mol.GetConformer(0), assignId=True)
+        #     self._solute = Molecule.from_rdkit(calc_rdkit_mol)
+        # else:
+        #     raise ValueError("Must provide off_topology")
+        #     self._solute = Molecule.from_smiles(
+        #         solute_smiles, allow_undefined_stereo=True
+        #     )
 
         if not partial_charges is None:
+            raise ValueError("Predefined partial charges currently not supported")
             print("setting predefined charges")
             self._solute.partial_charges = np.array(partial_charges) * elementary_charge
         else:
@@ -116,29 +122,29 @@ class OpenFF_forcefield(_generic_force_field):
             self._solvent = Molecule.from_smiles(solvent_smiles)
         if solvent_smiles == "O":
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=[self._solute], forcefield=forcefield, cache=cache
+                molecules=self._solute_top.molecules, forcefield=forcefield, cache=cache
             )
-            forcefield = ForceField("%s.xml" % self._solvent_model)
+            forcefield = ForceField(
+                "amber/protein.ff14SB.xml", "%s.xml" % self._solvent_model
+            )
             print("Water considered %s" % self._solvent_model)
         elif solvent_smiles == "v":
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=[self._solute], forcefield=forcefield, cache=cache
+                molecules=self._solute_top.molecules, forcefield=forcefield, cache=cache
             )
-            forcefield = ForceField()
+            forcefield = ForceField("amber/protein.ff14SB.xml")
         else:
             self._solvent_model = solvent_smiles
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=[self._solvent, self._solute],
+                molecules=[self._solvent] + list(self._solute_top.molecules),
                 forcefield=forcefield,
                 cache=cache,
             )
-            forcefield = ForceField()
+            forcefield = ForceField("%s.xml" % self._solvent_model)
 
         forcefield.registerTemplateGenerator(smirnoff.generator)
 
-        topology = Topology()
-        topology.add_molecule(self._solute)
-        topology = topology.to_openmm()
+        topology = self._solute_top.to_openmm()
 
         for res in topology.residues():
             smirnoff.generator(forcefield, res)
@@ -188,7 +194,7 @@ class OpenFF_forcefield_vacuum_plus_custom(OpenFF_forcefield):
         custom_force,
         force_name="GNN",
         cache=None,
-        rdkit_mol=None,
+        off_topology=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
         constraints=HBonds,
@@ -196,7 +202,7 @@ class OpenFF_forcefield_vacuum_plus_custom(OpenFF_forcefield):
         super().__init__(
             pdb_id,
             cache=cache,
-            rdkit_mol=rdkit_mol,
+            off_topology=off_topology,
             partial_charges=partial_charges,
             forcefield=forcefield,
             constraints=constraints,
@@ -229,16 +235,16 @@ class OpenFF_forcefield_GBNeck2(OpenFF_forcefield):
         SA=None,
         cache=None,
         solvent_dielectric=78.5,
-        rdkit_mol=None,
+        off_topology=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
         constraints=HBonds,
     ):
         super().__init__(
-            pdb_id,
-            solvent_model,
+            pdb_id=pdb_id,
+            solvent_model=solvent_model,
             cache=cache,
-            rdkit_mol=rdkit_mol,
+            off_topology=off_topology,
             partial_charges=partial_charges,
             forcefield=forcefield,
             constraints=constraints,
@@ -253,9 +259,16 @@ class OpenFF_forcefield_GBNeck2(OpenFF_forcefield):
         system = self._openmm_forcefield.createSystem(
             topology=topology, nonbondedMethod=NoCutoff, constraints=HBonds
         )
+        nonbonded_force_idx = int(
+            np.argmax(
+                [force.getName() == "NonbondedForce" for force in system.getForces()]
+            )
+        )
         charges = np.array(
             [
-                system.getForces()[0].getParticleParameters(i)[0]._value
+                system.getForces()[nonbonded_force_idx]
+                .getParticleParameters(i)[nonbonded_force_idx]
+                ._value
                 for i in range(topology._numAtoms)
             ]
         )
@@ -310,7 +323,7 @@ class OpenFF_forcefield_OBC(OpenFF_forcefield):
         SA=None,
         cache=None,
         solvent_dielectric=78.5,
-        rdkit_mol=None,
+        off_topology=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
         constraints=HBonds,
@@ -319,7 +332,7 @@ class OpenFF_forcefield_OBC(OpenFF_forcefield):
             pdb_id,
             solvent_model,
             cache=cache,
-            rdkit_mol=rdkit_mol,
+            off_topology=off_topology,
             partial_charges=partial_charges,
             forcefield=forcefield,
             constraints=constraints,

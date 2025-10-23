@@ -90,7 +90,7 @@ class Simulator:
         create_data=True,
         random_number_seed=0,
         starting_traj=None,
-        rdkit_mol=None,
+        off_topology: openff.toolkit.topology.Topology = None,
     ):
         """
         Initialice the Simulator Class
@@ -125,14 +125,14 @@ class Simulator:
                 padding=padding,
                 random_number_seed=random_number_seed,
                 starting_traj=starting_traj,
-                rdkit_mol=rdkit_mol,
+                off_topology=off_topology,
             )
         else:
             self._datahandler = DataHandler(
                 work_dir=work_dir,
                 random_number_seed=random_number_seed,
                 starting_traj=starting_traj,
-                rdkit_mol=rdkit_mol,
+                off_topology=off_topology,
             )
         self._forcefield = forcefield
         self._integrator = integrator
@@ -1537,7 +1537,7 @@ class Multi_simulator(Simulator):
         cache=None,
         random_number_seed=0,
         partial_charges=None,
-        rdkit_mol=None,
+        off_topology=None,
         openff_forcefield="openff-2.0.0",
         constraints=HBonds,
     ):
@@ -1553,21 +1553,24 @@ class Multi_simulator(Simulator):
             barostat,
             save_name,
             random_number_seed=random_number_seed,
-            rdkit_mol=rdkit_mol,
+            off_topology=off_topology,
         )
         self._num_rep = num_rep
         self._work_dir = work_dir
         self._replicates_exist = False
         self._cache = cache
         self._partial_charges = partial_charges
-        self._rdkit_mol = rdkit_mol
+        self._off_top = off_topology
         self._openff_forcefield = openff_forcefield
         self._constraints = constraints
         self.create_ref_system(run_name)
 
     def create_ref_system(self, run_name):
         self._ref_system = Simulator(
-            work_dir=self._work_dir, pdb_id=self._pdb_id, run_name=run_name + "ref",rdkit_mol=self._rdkit_mol
+            work_dir=self._work_dir,
+            pdb_id=self._pdb_id,
+            run_name=run_name + "ref",
+            off_topology=self._off_top,
         )
         self._ref_system.integrator = LangevinMiddleIntegrator(
             300 * kelvin, 1 / picosecond, 0.002 * picoseconds
@@ -1577,7 +1580,7 @@ class Multi_simulator(Simulator):
                 self._pdb_id,
                 cache=self._cache,
                 partial_charges=self._partial_charges,
-                rdkit_mol=self._rdkit_mol,
+                off_topology=self._off_top,
                 forcefield=self._openff_forcefield,
                 constraints=self._constraints,
             )
@@ -1686,14 +1689,14 @@ class Multi_simulator(Simulator):
             pdb_id=self._pdb_id,
             run_name="vac_ML",
             random_number_seed=self._random_number_seed,
-            rdkit_mol=self._rdkit_mol,
+            off_topology=self._off_top,
         )
         # Create copies of the system
         vac_sim.forcefield = OpenFF_forcefield_vacuum(
             self._pdb_id,
             cache=self._cache,
             partial_charges=self._partial_charges,
-            rdkit_mol=self._rdkit_mol,
+            off_topology=self._off_top,
             forcefield=self._openff_forcefield,
         )
         vac_sim.integrator = LangevinMiddleIntegrator(

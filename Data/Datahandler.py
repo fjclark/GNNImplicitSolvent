@@ -214,7 +214,7 @@ class DataHandler:
         padding=2,
         random_number_seed=0,
         starting_traj=None,
-        rdkit_mol=None,
+        off_topology=None,
     ):
         """
         Initialize Data Handler
@@ -232,7 +232,7 @@ class DataHandler:
         self._solute_starting_coordinates = None
         self._solute_pdb = solute_pdb
         self._random_number_seed = random_number_seed
-        self._rdkit_mol = rdkit_mol
+        self._off_top = off_topology
         if starting_traj is None:
             if pdb_id != "":
                 if os.path.isfile(self._work_folder + self._pdb_id + ".parm7"):
@@ -278,18 +278,9 @@ class DataHandler:
 
     def create_vacuum_traj(self):
 
-        solute_smiles = self._pdb_id.split("_in_")[0]
         soluten = str(np.random.randint(100000000)) + ".pdb"
         if self._solute_pdb is None:
-            if self._rdkit_mol is None:
-                solute = Chem.MolFromSmiles(solute_smiles)
-                solute = Chem.AddHs(solute)
-                AllChem.EmbedMolecule(solute, randomSeed=self._random_number_seed)
-                AllChem.UFFOptimizeMolecule(solute)
-            else:
-                solute = Chem.Mol(self._rdkit_mol)
-            # Chem.rdmolfiles.MolToPDBFile(solute, self._work_folder + self._pdb_id + 'solute.pdb')
-            Chem.rdmolfiles.MolToPDBFile(solute, self._work_folder + soluten)
+            self._off_top.to_file(self._work_folder + soluten)
         else:
             print("predefined pdb used")
             # with open(self._work_folder + self._pdb_id + 'solute.pdb', 'w') as f:
@@ -306,6 +297,7 @@ class DataHandler:
         return np.max(arr) - np.min(arr)
 
     def create_traj(self, boxlength=4, use_random=True, use_as_padding=False):
+        raise NotImplementedError
         self._boxlength = boxlength
         solute_smiles = self._pdb_id.split("_in_")[0]
         solvent_smiles = self._pdb_id.split("_in_")[1]

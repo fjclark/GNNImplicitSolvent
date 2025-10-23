@@ -525,7 +525,7 @@ class Trainer:
         work_dir,
         uniqueRadii=None,
         cache=None,
-        rdkit_mol=None,
+        off_topology=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
     ):
@@ -535,7 +535,7 @@ class Trainer:
                 pdb_id,
                 work_dir,
                 cache=cache,
-                rdkit_mol=rdkit_mol,
+                off_topology=off_topology,
                 uniqueRadii=uniqueRadii,
                 partial_charges=partial_charges,
                 forcefield=forcefield,
@@ -830,24 +830,39 @@ class Trainer:
         pid,
         work_dir,
         cache=None,
-        rdkit_mol=None,
+        off_topology=None,
         uniqueRadii=None,
         partial_charges=None,
         forcefield="openff-2.0.0",
     ):
 
-        sim = Simulator(work_dir=work_dir, pdb_id=pid, run_name="getparam", rdkit_mol=rdkit_mol)
+        sim = Simulator(
+            work_dir=work_dir,
+            pdb_id=pid,
+            run_name="getparam",
+            off_topology=off_topology,
+        )
         sim.forcefield = OpenFF_forcefield_GBNeck2(
             pid,
             cache=cache,
-            rdkit_mol=rdkit_mol,
+            off_topology=off_topology,
             partial_charges=partial_charges,
             forcefield=forcefield,
         )
         topology = sim._datahandler.topology
+        nonbonded_force_idx = int(
+            np.argmax(
+                [
+                    force.getName() == "NonbondedForce"
+                    for force in sim._system.getForces()
+                ]
+            )
+        )
         charges = np.array(
             [
-                sim._system.getForces()[0].getParticleParameters(i)[0]._value
+                sim._system.getForces()[nonbonded_force_idx]
+                .getParticleParameters(i)[nonbonded_force_idx]
+                ._value
                 for i in range(topology._numAtoms)
             ]
         )
