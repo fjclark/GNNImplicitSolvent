@@ -861,7 +861,7 @@ class Trainer:
         charges = np.array(
             [
                 sim._system.getForces()[nonbonded_force_idx]
-                .getParticleParameters(i)[nonbonded_force_idx]
+                .getParticleParameters(i)[0]
                 ._value
                 for i in range(topology._numAtoms)
             ]
