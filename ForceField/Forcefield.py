@@ -129,12 +129,6 @@ class OpenFF_forcefield(_generic_force_field):
                 all_smiles.append(smiles)
                 topologically_unique_mols.append(mol)
 
-        print(
-            "Topologically unique molecules:",
-            [mol.to_smiles() for mol in topologically_unique_mols],
-        )
-        print("N topologically unique molecules:", len(topologically_unique_mols))
-
         if solvent_smiles != "v":
             self._solvent = Molecule.from_smiles(solvent_smiles)
         if solvent_smiles == "O":
