@@ -116,27 +116,43 @@ class OpenFF_forcefield(_generic_force_field):
             print("setting predefined charges")
             self._solute.partial_charges = np.array(partial_charges) * elementary_charge
         else:
-            print("setting charges based on AM1BCC")
+            print(
+                "setting charges using default OpenFF method. This is AM1-BCC for force fields "
+                "< 2.3.0, and ASH-GC for 2.3.0 and above."
+            )
+
+        topologically_unique_mols = []
+        all_smiles = []
+        for mol in self._solute_top.molecules:
+            smiles = mol.to_smiles()
+            if smiles not in all_smiles:
+                all_smiles.append(smiles)
+                topologically_unique_mols.append(mol)
+
+        print(
+            "Topologically unique molecules:",
+            [mol.to_smiles() for mol in topologically_unique_mols],
+        )
+        print("N topologically unique molecules:", len(topologically_unique_mols))
 
         if solvent_smiles != "v":
             self._solvent = Molecule.from_smiles(solvent_smiles)
         if solvent_smiles == "O":
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=self._solute_top.molecules, forcefield=forcefield, cache=cache
+                molecules=topologically_unique_mols, forcefield=forcefield, cache=cache
             )
-            forcefield = ForceField(
-                "amber/protein.ff14SB.xml", "%s.xml" % self._solvent_model
-            )
+            forcefield = ForceField("%s.xml" % self._solvent_model)
             print("Water considered %s" % self._solvent_model)
         elif solvent_smiles == "v":
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=self._solute_top.molecules, forcefield=forcefield, cache=cache
+                molecules=topologically_unique_mols, forcefield=forcefield, cache=cache
             )
-            forcefield = ForceField("amber/protein.ff14SB.xml")
+            forcefield = ForceField()
+
         else:
             self._solvent_model = solvent_smiles
             smirnoff = SMIRNOFFTemplateGenerator(
-                molecules=[self._solvent] + list(self._solute_top.molecules),
+                molecules=[self._solvent] + topologically_unique_mols,
                 forcefield=forcefield,
                 cache=cache,
             )
@@ -144,9 +160,8 @@ class OpenFF_forcefield(_generic_force_field):
 
         forcefield.registerTemplateGenerator(smirnoff.generator)
 
-        topology = self._solute_top.to_openmm()
-
-        for res in topology.residues():
+        unique_tops_top = Topology(topologically_unique_mols)
+        for res in unique_tops_top.to_openmm().residues():
             smirnoff.generator(forcefield, res)
 
         super().__init__(force_field=forcefield, constraints=constraints)
